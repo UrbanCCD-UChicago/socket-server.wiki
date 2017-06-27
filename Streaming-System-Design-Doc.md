@@ -1,1 +1,1 @@
-foo
+![oh look a box and arrow diagram](https://image.ibb.co/ms1YOQ/Plenario_Streaming_Pipeline.png)
