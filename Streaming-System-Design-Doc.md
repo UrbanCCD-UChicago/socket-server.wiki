@@ -87,8 +87,24 @@ We are working on getting an estimate of how long it takes this to execute under
 
 #### 3: [Resolve Lambda](https://github.com/UrbanCCD-UChicago/plenario-lambdas)
 
+_How it works_:
+
+Resolve is a Python lambda that organizes sensor observations. Firehose dumps observations into a staging table in RedShift once a minute. Resolve places the observations waiting in the staging table into the correct observation tables (e.g. putting temperature observations in the temperature table).
+
 #### 4: [Socket.io Server](https://github.com/UrbanCCD-UChicago/socket-server)
+
+_How it works_:
+
+The socket server is one or more Node.js servers running in an Elastic Beanstalk group. 
+
+_Output_:
+
+_Scaling Concerns_:
 
 #### 5: [Apiary (Metadata Management)](https://github.com/UrbanCCD-UChicago/apiary)
 
+_How it works_:
 
+_Output_:
+
+_Scaling Concerns_:
