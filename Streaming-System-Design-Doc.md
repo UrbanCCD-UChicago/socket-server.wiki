@@ -1,4 +1,4 @@
-This document describes how observations from the Array of Things (and - hopefully - other sensor networks, eventually) get into Plenario and out to users.
+This document describes how observations from the Array of Things (and - hopefully - other sensor networks, eventually) get into Plenario and out to users. It is about system internals and assumes the reader is familiar with the API it is implementing. For that background, please refer to the [public API docs](http://docs.plenar.io/#sensor-network-data) on Plenario sensor network support.
 
 #### Contents
 
@@ -95,16 +95,55 @@ Resolve is a Python lambda that organizes sensor observations. Firehose dumps ob
 
 _How it works_:
 
-The socket server is one or more Node.js servers running in an Elastic Beanstalk group. 
+The socket server is one or more Node.js servers running in an Elastic Beanstalk group. It serves Websocket connections with the help of the [Socket.io library](https://www.google.com/search?q=socket+io&rlz=1C5CHFA_enUS715US715&oq=socket+io&aqs=chrome..69i57j69i60l3j0l2.1168j0j7&sourceid=chrome&ie=UTF-8). The Beanstalk group runs behind an [AWS Application Load Balancer](https://aws.amazon.com/blogs/aws/new-aws-application-load-balancer/), enabling a "sticky" connection from each client to the instance it first connected to. Thus, one instance of the socket server does not need to know about another instance's subscribers. 
+
+Each instance subscribes to the Redis instance that the Publish lambda publishes to and queries Postgres for sensor network metadata. The server takes query arguments that allow subscribers to specify the subset of a sensor network they're interested in.
 
 _Output_:
 
+When the server receives a batch of records from the Publish lambda, it breaks them into individual _observations_. Carrying on the example from the Publish lambda's example output, it would produce the following observations:
+
+```
+[
+      {
+        type: "sensorObservations",
+        attributes: {
+          sensor: "bmi160",
+          node: "0000001e0610b9e7",
+          meta_id: 1,
+          network: "array_of_things_chicago",
+          datetime: "2017-04-07T17:50:51",
+          feature: "orientation",
+          properties: { x: 3, y: 1, z: -1 }
+        }
+      },
+      {
+        type: "sensorObservations",
+        attributes: {
+          sensor: "bmi160",
+          node: "0000001e0610b9e7",
+          meta_id: 1,
+          network: "array_of_things_chicago",
+          datetime: "2017-04-07T17:50:51",
+          feature: "acceleration",
+          properties: { x: -10, y: 981, z: 30 }
+        }
+      }
+    ]
+```
+
+Using the sensor metadata stored in Postgres (that maps beehive nicknames to Plenario features of interest), the socket server recognizes that there are two distinct features - acceleration and orientation - contained in this record and splits them apart. So if a user has just subscribed to orientation, they will only receive that observation. It also enforces a JSONAPI-like formatting on observations.
+
 _Scaling Concerns_:
+
+As I write this, we are working on load testing to determine how we should set the scaling trigger for the Beanstalk group, which instance type is optimal, and roughly how many subscribers per instance we can expect to handle. Another big outstanding feature is an API key system to manage traffic.
 
 #### 5: [Apiary (Metadata Management)](https://github.com/UrbanCCD-UChicago/apiary)
 
 _How it works_:
 
-_Output_:
+Apiary is a Django app that maintains sensor network metadata in the Plenario Postgres database. Because sensor metadata is pretty straightforward (Networks have many nodes, nodes have many sensors...), this app can also be straightforward. 
 
 _Scaling Concerns_:
+
+Right now, the Beehive administrator communicates to Jesse over email or Slack when new nodes are coming online and Jesse uses the Apiary admin console to add the nodes. In the initial ramp-up stage this is manageable, but far from ideal. We're working with the Beehive team to install triggers that will hit the Apiary API when it has state changes to communicate.
